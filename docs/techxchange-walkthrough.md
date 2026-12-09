@@ -1,7 +1,7 @@
-# IBM TechXchange 2026: From Deployed to Governed — Day 2 Operations with Terraform & Vault
+# IBM TechXchange 2026: Terraform Day 2 Operations Reference
 
 
-This reference guide accompanies the IBM TechXchange presentation **"From Deployed to Governed: Day 2 Operations with Terraform & Vault"**. It provides technical attendees with an architectural map, operational walkthrough, code references, and validation boundaries for the Day 2 governance patterns demonstrated during the session.
+This reference guide preserves the Terraform-focused drift, policy, and operational verification workflows developed for the IBM TechXchange 2026 session. It provides an architectural map, code references, and validation boundaries for these Day 2 operations patterns.
 
 ---
 
@@ -30,7 +30,7 @@ This repository demonstrates how to bring drifted infrastructure back under cont
 [ Human Approval & Baseline Codification ]
          │
          ▼
-[ Dynamic Credential Exchange (HCP Vault) ]
+[ Workspace-Scoped AWS Credentials ]
          │
          ▼
 [ Operational Verification (Terraform Actions + Lambda) ]
@@ -52,12 +52,11 @@ flowchart TD
         A5 --> A6[Terraform Apply updates baseline to 6 tasks]
     end
 
-    subgraph SeqB [Sequence B: Standalone Action Verification with Vault Dynamic Auth]
-        B1[HCP Terraform Run triggered] --> B2[JWT Auth to HCP Vault via Workload Identity]
-        B2 --> B3[Vault AWS Secrets Engine assumes IAM Role via STS]
-        B3 --> B4[Terraform Action invoked: verify_ecs_health]
-        B4 --> B5[Read-only Lambda executes ecs:DescribeServices]
-        B5 --> B6[Logs tail ECS_HEALTH_VERDICT: PASS / Convergence Verified]
+    subgraph SeqB [Sequence B: Standalone Action Verification]
+        B1[HCP Terraform Run triggered] --> B2[Workspace AWS credentials available]
+        B2 --> B3[Terraform Action invokes verify_ecs_health]
+        B3 --> B4[Read-only Lambda executes ecs:DescribeServices]
+        B4 --> B5[Logs tail ECS_HEALTH_VERDICT: PASS / Convergence Verified]
     end
 
     SeqA -.->|Precedes chronologically| SeqB
@@ -65,7 +64,7 @@ flowchart TD
 
 ### Sequence A: Governed Drift Remediation, Policy Enforcement & Approval
 
-*Note: This sequence was executed historically using the workspace's previous AWS authentication configuration before the Vault Dedicated integration was introduced.*
+*Note: This is a historical drift-remediation sequence, separate from the later standalone Action run. It is not a current health check.*
 
 1. **Drift Event:** An ECS Fargate service (`payments-api`) initially declared at `desired_count = 3` was manually scaled to `6` tasks in AWS to handle sudden workload demand.
 2. **Drift Detection:** HCP Terraform Health evaluated the workspace against live AWS state and flagged that `aws_ecs_service.api` had drifted (`desired_count` changed outside Terraform).
@@ -74,15 +73,11 @@ flowchart TD
 5. **Human Approval Gate:** A speculative plan report was reviewed by platform operators, who authorized the baseline update.
 6. **Apply:** Terraform applied the plan, codifying 6 tasks as the official declared baseline and resolving the drift alert.
 
-### Sequence B: Standalone Action Execution with Vault Dynamic Credentials
+### Sequence B: Standalone Action Execution
 
-*Note: This sequence represents a later, separate run ([`run-Fp3276oGB6jbwVvN`](techxchange-evidence.md)) validating Vault-backed dynamic authentication and post-remediation health verification.*
+*Note: This was a later, separate run validating the Action and post-remediation service verification. See the [recorded evidence](techxchange-evidence.md). The result is historical and does not establish current service health.*
 
-1. **Dynamic Credential Issuance:**
-   - The HCP Terraform run presented its OIDC Workload Identity token (`aud = vault.workload.identity`) to HCP Vault Dedicated.
-   - Vault validated the token against the workspace identity subject (`organization:Vearadyn:project:ai-infra-copilot:workspace:ai-infra-copilot:run_phase:*`).
-   - Vault issued a temporary Vault token, then invoked the AWS secrets engine to call `sts:AssumeRole` for the execution role `hcp-vault-ai-infra-copilot`.
-   - Short-lived AWS STS credentials (15-minute TTL) were injected directly into the runner environment. No static AWS credentials were stored in the workspace.
+1. **Workspace Credentials:** The HCP Terraform workspace must have AWS credentials authorized to invoke the verifier Lambda. The Terraform configuration contains no credentials. The former credential integration was retired; current workspace authentication settings have not been revalidated.
 2. **Zero Infrastructure Modification:**
    - The plan evaluated the entire state as `no-op` (`0 added, 0 changed, 0 destroyed`), confirming the codified infrastructure matched reality.
 3. **Standalone Terraform Action Invocation:**
@@ -133,7 +128,7 @@ During the session, an additional demonstration illustrates using HCP Terraform 
 | **Capacity Policy** | [`policies/tfpolicy/prod-capacity.policy.hcl`](../policies/tfpolicy/prod-capacity.policy.hcl) | `tfpolicy` rule enforcing ECS `desired_count` limits (2 to 10 tasks). |
 | **Asset Tag Policy** | [`policies/tfpolicy/s3-tags.policy.hcl`](../policies/tfpolicy/s3-tags.policy.hcl) | `tfpolicy` rule enforcing required tags on imported S3 assets. |
 | **Action Deep-Dive** | [`docs/ecs-health-verification.md`](ecs-health-verification.md) | Architectural details on Terraform Actions, `log_type = "Tail"`, and error trapping. |
-| **Recorded Evidence** | [`docs/techxchange-evidence.md`](techxchange-evidence.md) | CloudTrail logs, run IDs, and verdict payloads captured from the live proof runs. |
+| **Recorded Evidence** | [`docs/techxchange-evidence.md`](techxchange-evidence.md) | Action result and verifier verdict from a historical live run. |
 
 ---
 
@@ -149,13 +144,11 @@ This repository contains both immediately runnable local assets and reference pa
 - **Infrastructure adoption tests:** The separate [adoption validation wrapper](../terraform/infrastructure-adoption/README.md) runs mocked Terraform tests and policy fixtures. The former Node fixture-report prototype has been removed.
 
 ### B. Cloud & Platform Requirements (Not Turnkey)
-To reproduce the live cloud workflow demonstrated on stage, the following prerequisites are required:
+To reproduce these cloud workflows in a fresh workspace, the following prerequisites are required:
 - **Terraform CLI & Provider:** Terraform `>= 1.14.0` (required for the `action` block and `-invoke` flag) and AWS Provider `~> 6.67.0`.
 - **HCP Terraform / Terraform Enterprise:** Standard tier or higher (for Terraform Actions UI and Workload Identity OIDC).
-- **HCP Vault Dedicated:** Admin access to configure the JWT auth backend (`auth/jwt`), policy (`tfc-aws`), and AWS secrets engine (`aws/`).
 - **AWS IAM Setup:**
-  - *Bootstrap Credential:* A single long-lived IAM access key held securely by Vault's AWS secrets engine (used strictly to call `sts:AssumeRole`).
-  - *Run Role:* An IAM role (`hcp-vault-ai-infra-copilot`) that the Vault engine assumes to mint 15-minute temporary session tokens for Terraform runners.
+  - *HCP Terraform Run Role:* An AWS role trusted by the selected HCP Terraform workspace and scoped to invoke only the verifier Lambda.
   - *Lambda Execution Role:* An IAM role granting the verifier Lambda function read-only `ecs:DescribeServices` permissions scoped strictly to the target ECS service ARN.
 
 ---
@@ -168,9 +161,9 @@ When reviewing this implementation, keep the following technical boundaries in m
    The verification action is intentionally declared without an `action_trigger` block. It does not automatically run after every apply. It is triggered on demand via the CLI (`terraform apply -invoke=action.aws_lambda_invoke.verify_ecs_health`), API, or HCP Terraform UI.
 2. **Service Stability vs. Application Health:**
    The verification Lambda checks **service and task convergence** (desired task count matches running count, 0 pending, deployment rollout COMPLETED). Because this reference service does not provision an Application Load Balancer (ALB) or target group, this check does **not** evaluate application HTTP response codes or synthetic endpoints.
-3. **Private Evidence Runs:**
-   Specific run IDs referenced in documentation (such as `run-Fp3276oGB6jbwVvN`) were recorded in a private HCP Terraform organization (`Vearadyn`) and are provided as point-in-time evidence.
-4. **CloudTrail & Vault Audit Visibility:**
-   AWS CloudTrail confirms `sts:AssumeRole` calls from the Vault engine user with session names matching the HCP Terraform run ID. CloudTrail data events for individual Lambda invocations are not logged by default. Vault internal audit logs were not exported.
+3. **Historical Evidence:**
+   The recorded verifier result is point-in-time evidence from a private HCP Terraform workspace. It does not establish current service health or current workspace readiness.
+4. **CloudTrail Visibility:**
+   CloudTrail can show AWS role assumptions by the configured HCP Terraform run role. Lambda invocation data events are not logged by default, so do not claim an invocation identity unless the relevant data events were enabled and inspected.
 5. **Educational Reference Architecture:**
    This codebase is designed as an educational reference architecture for Day 2 operational patterns and is not a packaged or turnkey customer solution.
