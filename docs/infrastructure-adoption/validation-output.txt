@@ -1,0 +1,85 @@
+Initializing provider plugins...
+- Reusing version 6.75.0 of hashicorp/aws from the dependency lock file
+- Installing hashicorp/aws v6.75.0...
+- Installed hashicorp/aws v6.75.0 (signed by HashiCorp)
+
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+Success! The configuration is valid.
+
+tests/adoption_unit_test.tftest.hcl... in progress
+  run "compliant_adoption_tags"... pass
+  run "noncompliant_baseline"... pass
+  run "reject_application_bucket"... pass
+  run "reject_wrong_account_format"... pass
+  run "reject_blank_owner"... pass
+  run "reject_bad_demo_id"... pass
+tests/adoption_unit_test.tftest.hcl... tearing down
+tests/adoption_unit_test.tftest.hcl... pass
+
+Success! 6 passed, 0 failed.
+Initializing provider plugins...
+- Reusing version 6.75.0 of hashicorp/aws from the dependency lock file
+- Using hashicorp/aws v6.75.0 from the shared cache directory
+
+Terraform has been successfully initialized!
+
+You may now begin working with Terraform. Try running "terraform plan" to see
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+Success! The configuration is valid.
+
+Acquiring schemas for 1 provider(s) declared in required_providers...
+Success! Terraform policies validated successfully.
+Acquiring schemas for 1 provider(s) declared in required_providers...
+ #
+../../policies/infrastructure-adoption/required-tags.policytest.hcl...
+running
+   # resource.aws_s3_bucket.compliant_create...
+running
+   # resource.aws_s3_bucket.compliant_create... pass
+   # resource.aws_s3_bucket.compliant_update...
+running
+   # resource.aws_s3_bucket.compliant_update... pass
+   # resource.aws_s3_bucket.compliant_no_op...
+running
+   # resource.aws_s3_bucket.compliant_no_op... pass
+   # resource.aws_s3_bucket.missing_tags... running
+   # resource.aws_s3_bucket.missing_tags... pass
+   # resource.aws_s3_bucket.empty_tags... running
+   # resource.aws_s3_bucket.empty_tags... pass
+   # resource.aws_s3_bucket.null_tags... running
+   # resource.aws_s3_bucket.null_tags... pass
+   # resource.aws_s3_bucket.missing_owner... running
+   # resource.aws_s3_bucket.missing_owner... pass
+   # resource.aws_s3_bucket.missing_environment...
+running
+   # resource.aws_s3_bucket.missing_environment...
+pass
+   # resource.aws_s3_bucket.blank_environment...
+running
+   # resource.aws_s3_bucket.blank_environment...
+pass
+   # resource.aws_s3_bucket.null_owner... running
+   # resource.aws_s3_bucket.null_owner... pass
+   # resource.aws_s3_bucket.blank_owner... running
+   # resource.aws_s3_bucket.blank_owner... pass
+   # resource.aws_s3_bucket.wrong_manager... running
+   # resource.aws_s3_bucket.wrong_manager... pass
+   # resource.aws_s3_bucket.unmanaged_no_op...
+running
+   # resource.aws_s3_bucket.unmanaged_no_op... pass
+ #
+../../policies/infrastructure-adoption/required-tags.policytest.hcl...
+pass

@@ -12,31 +12,31 @@ permissions:
 
 jobs:
   validate:
-    name: Validate demo workflows
+    name: Terraform adoption and policy validation
     runs-on: ubuntu-latest
-
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.15.5"
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
 
-      - name: Install Sentinel
+      - name: Install tfpolicy
         env:
-          SENTINEL_VERSION: "0.41.0"
+          TFPOLICY_VERSION: "0.5.0"
         run: |
-          curl -fsSLO "https://releases.hashicorp.com/sentinel/${SENTINEL_VERSION}/sentinel_${SENTINEL_VERSION}_linux_amd64.zip"
-          unzip -q "sentinel_${SENTINEL_VERSION}_linux_amd64.zip"
-          sudo mv sentinel /usr/local/bin/sentinel
-          sentinel version
+          set -euo pipefail
+          archive="tfpolicy_${TFPOLICY_VERSION}_linux_amd64.zip"
+          base="https://releases.hashicorp.com/tfpolicy/${TFPOLICY_VERSION}"
+          curl --fail --silent --show-error --location "$base/$archive" --output "/tmp/$archive"
+          curl --fail --silent --show-error --location "$base/tfpolicy_${TFPOLICY_VERSION}_SHA256SUMS" --output /tmp/tfpolicy_SHA256SUMS
+          (cd /tmp && grep "  $archive$" tfpolicy_SHA256SUMS | sha256sum --check --strict)
+          unzip -q "/tmp/$archive" -d /tmp/tfpolicy-bin
+          sudo install -m 0755 /tmp/tfpolicy-bin/tfpolicy /usr/local/bin/tfpolicy
+          tfpolicy version
 
-      - name: Run CI checks
-        run: make ci SENTINEL_BIN=sentinel
+      - name: Run formatting, mocked Terraform, query-schema, and policy checks
+        run: make ci

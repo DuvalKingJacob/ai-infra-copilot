@@ -127,19 +127,31 @@ To demonstrate FAIL without touching ECS, run with
 ## Credentials and Vault
 
 Provider authentication stays outside the configuration. The `provider "aws"`
-block is region-only, and the workspace still authenticates through its existing
-`TFC_AWS_*` dynamic credentials. When Vault-backed AWS credentials are
-introduced, they replace those workspace variables; no change to
-`verify-ecs-health.tf` is needed. The Lambda's own execution role is separate
+block is region-only. The `ai-infra-copilot` workspace now gets its AWS
+credentials from Vault (`TFC_VAULT_BACKED_AWS_AUTH=true`): HCP Terraform logs in
+to Vault with its workload identity, and Vault issues short-lived STS credentials
+for the `hcp-vault-ai-infra-copilot` role. The original `TFC_AWS_*` variables are
+kept, with `TFC_AWS_PROVIDER_AUTH=false`, as the rollback path. No change to
+`verify-ecs-health.tf` was needed. The Lambda's own execution role is separate
 from the provider credentials.
 
-The run role (today, or Vault-issued later) needs the extra permissions in
+The run role needs the extra permissions in
 `docs/iam/hcp-run-role-verify-ecs-health.draft.json` before this can be applied.
-Review that file; it has not been applied and the existing role is untouched.
+They were attached by hand (not through Terraform) to
+**`hcp-vault-ai-infra-copilot`**, the role the workspace now uses, as the inline
+policy `verify-ecs-health`. The old role `hcp-terraform-ai-infra-copilot` was not
+changed.
+
+Simulated against `hcp-vault-ai-infra-copilot` with the draft added, every action
+the new resources need is allowed. It still denies Lambda and IAM actions on any
+other function or role, `iam:AttachRolePolicy`, and `iam:PassRole` to any service
+other than Lambda. The role's existing inline policy already permits
+`iam:PassRole` on `payments-api-ecs-task-execution` without a service condition;
+that predates this change.
 
 ### Run role assessment (read-only, 2026-10-20)
 
-Inspected `hcp-terraform-ai-infra-copilot` in account `009365819213` with
+Inspected `hcp-terraform-ai-infra-copilot` in account `<acct>` with
 `iam get-role`, `list-attached-role-policies`, `get-role-policy` and
 `simulate-principal-policy`. Nothing was modified.
 
