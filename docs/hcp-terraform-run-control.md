@@ -1,5 +1,8 @@
 # HCP Terraform Run Control
 
+> **Historical workflow note:** The summer Node-based report/agent/authorization prototype and its Make targets have been removed. Any fixture-report or agent commands retained below are historical, not runnable instructions. For the current live demo, use the [adoption runbook](infrastructure-adoption/runbook.md) or [TechXchange walkthrough](techxchange-walkthrough.md). See the [scope audit](repository-scope-audit.md).
+
+
 This runbook explains how this project should use HCP Terraform or Terraform Enterprise as the control plane for AI-assisted Terraform workflows.
 
 The short version:
@@ -100,7 +103,7 @@ tfctl api /workspaces/{workspace}/vars -p workspace=ai-infra-copilot --jq '.data
 Run the agent with read-only HCP Terraform context:
 
 ```bash
-TFCTL_WORKSPACE=ai-infra-copilot make agent-tfctl
+# RETIRED prototype command: TFCTL_WORKSPACE=ai-infra-copilot make agent-tfctl
 ```
 
 This path reads context. It does not start, approve, apply, override, or destroy runs.

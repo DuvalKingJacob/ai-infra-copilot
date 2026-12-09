@@ -1,0 +1,9 @@
+# Optional HCP path only. Do not activate until workspace setup is approved.
+terraform {
+  cloud {
+    organization = "REPLACE_WITH_APPROVED_ORGANIZATION"
+    workspaces {
+      name = "infrastructure-adoption-demo"
+    }
+  }
+}

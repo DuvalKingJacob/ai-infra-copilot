@@ -1,0 +1,7 @@
+# Synthetic placeholders; copy to demo.tfvars and supply approved values.
+aws_account_id = "123456789012"
+aws_region     = "us-east-1"
+bucket_name    = "iac-adoption-123456789012-rehearsal01"
+demo_id        = "rehearsal01"
+owner          = "platform-demo"
+compliant_tags = true

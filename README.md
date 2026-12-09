@@ -2,182 +2,106 @@
 
 [![CI](https://github.com/DuvalKingJacob/ai-infra-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/DuvalKingJacob/ai-infra-copilot/actions/workflows/ci.yml)
 
-Terraform-native plan review with policy signals, authorization boundaries, agent workflows, approval gates, and auditability for platform teams adopting HCP Terraform or Terraform Enterprise.
+Reusable demonstrations of infrastructure adoption, policy enforcement, drift remediation, and operational verification with Terraform and HCP Terraform. AI assistants can help inspect configuration, explain plans, and retrieve authorized context; Terraform and HCP Terraform retain execution, state, policy, and approval boundaries.
 
-This project explores a practical question for platform engineers:
+## Choose a demo
 
-> If an AI assistant can summarize authorized Terraform run context and call operational tools, how should it fit into the governance model teams already use for policy, approval, state, and audit?
+| Workflow | Start here | Evidence and scope |
+| --- | --- | --- |
+| Infrastructure adoption | [Adoption guide](docs/infrastructure-adoption/README.md) | Independent disposable S3 bucket, discovery, declarative import, and required-tag policy. Local tests passed; dedicated HCP setup completed; live discovery and plan rehearsal pending. |
+| ECS drift, policy, and Vault-backed verification | [TechXchange walkthrough](docs/techxchange-walkthrough.md) | Existing application-platform scenario. Historical drift remediation and standalone verification are separate recorded sequences; see the evidence and prerequisites. |
+| Stacks learning | [Stacks walkthrough](docs/building-your-first-terraform-stack-walkthrough.md) and [HashiBank companion](docs/hashibank-stacks-companion.md) | This repo's workspace-to-Stacks scaffold uses `terraform_data`; it does not provision VPC/EKS infrastructure. The companion demo is separate. |
 
-The answer here is intentionally conservative: Terraform remains the infrastructure control point. HCP Terraform or Terraform Enterprise remains the system of record for runs, plans, policy checks, approvals, variables, state, and audit. The assistant can summarize plans, identify risky changes, retrieve authorized context, and propose next steps. It does not apply Terraform or bypass the HCP Terraform/TFE run lifecycle.
+## Infrastructure adoption: current rehearsal
 
-Engineers should not have to manually inspect hundreds of lines of Terraform plan output without help. This repo shows how an assistant can summarize infrastructure changes, identify risky modifications, and produce a review artifact while keeping humans in control of deployment decisions.
+**Challenge:** bring an unmanaged bucket under Terraform management and correct missing ownership tags without recreating it.
 
-## Fastest Real Terraform Path
+**Solution:** use the independent [Terraform root](terraform/infrastructure-adoption/README.md) and [required-tag policy](policies/infrastructure-adoption/README.md). The workflow can be run from a terminal or assisted by Codex or IBM Bob; it has no repository Node.js dependency.
 
-If you have AWS credentials and provider access, start with a real Terraform plan using the safe defaults:
+**Demo:** follow the [runbook](docs/infrastructure-adoption/runbook.md) for disposable setup, discovery, the noncompliant baseline, the corrected import/tag plan, verification, and cleanup. Use a dedicated workspace and state. Review the plan before approving adoption apply.
 
-```bash
-make validate
-make terraform-live-init
-make terraform-live-review
-open outputs/live-app-platform-plan-review-report.md
+**Results:** recorded local validation passed six mocked Terraform tests and thirteen policy fixtures. The dedicated HCP project, workspace, variables, and versioned policy set have been created; policy ingestion reached `ready`. Live discovery, Search-time policy evaluation, plan-time enforcement, and import are still unverified. Setup success is not an end-to-end rehearsal result. See [validation evidence](docs/infrastructure-adoption/validation.md) and [rehearsal status](docs/infrastructure-adoption/live-rehearsal-status.md).
+
+For local validation, use the recorded baseline of Terraform 1.17.3, AWS provider 6.75.0, and tfpolicy 0.5.0, with Bash and internet access for provider/schema downloads:
+
+```sh
+terraform/infrastructure-adoption/validate.sh
 ```
 
-This runs Terraform against the app-platform scenario, exports the plan with `terraform show -json`, reviews the generated plan JSON, and opens the report. With safe defaults, the expected recommendation is `allow_plan_with_review`.
+If the binaries are outside PATH:
 
-To demonstrate a risky real Terraform plan without applying anything:
-
-```bash
-make terraform-live-risky-review
-open outputs/live-risky-app-platform-plan-review-report.md
+```sh
+TERRAFORM_BIN=/path/to/terraform TFPOLICY_BIN=/path/to/tfpolicy \
+  terraform/infrastructure-adoption/validate.sh
 ```
 
-The risky plan-only path uses `terraform/app-platform/risky.tfvars.example` to propose internet-facing load balancing, reduced service capacity, and missing ownership tags. The expected recommendation is `block_apply_pending_review`.
+This wrapper uses a clean temporary configuration and mocked provider tests. It does not run live discovery, plans, imports, or applies. AWS credentials and an approved account are needed for the live workflow; HCP execution additionally requires organization access, a dedicated workspace, dynamic credentials, and the policy setup described in the [implementation plan](docs/infrastructure-adoption/live-implementation-plan.md).
 
-Live plan artifacts are written under `outputs/live-*` and ignored by Git because Terraform plan JSON can include account, resource, or sensitive metadata.
+## TechXchange reference
 
-No target runs `terraform apply`.
+> ### 🏛️ IBM TechXchange 2026 — From Deployed to Governed: Day 2 Operations with Terraform & Vault
+>
+> If you are attending or reviewing the **IBM TechXchange 2026** session, explore the complete technical walkthrough:
+>
+> 📖 **[TechXchange Attendee Walkthrough: Day 2 Operations with Terraform & Vault](docs/techxchange-walkthrough.md)**
+>
+> This walkthrough covers:
+> - **Incident Drift to Codified Baseline:** Bringing an out-of-band Amazon ECS scale-out (3 → 6 tasks) under Terraform management.
+> - **Policy Enforcement:** Enforcing production capacity boundaries with `tfpolicy`.
+> - **Dynamic Vault Authentication:** Exchanging HCP Terraform Workload Identity tokens for ephemeral AWS STS credentials via HCP Vault Dedicated.
+> - **Post-Remediation Verification:** Invoking standalone Terraform Actions (`action "aws_lambda_invoke"`) to verify ECS service stability.
+> - **Code Map & Evidence:** Direct links to the HCL configuration, verification Lambda handler, unit tests, and validation logs.
 
-For a short guided version of the demo, see:
 
-`docs/demo-walkthrough.md`
+The [walkthrough](docs/techxchange-walkthrough.md) separates historical drift remediation from the later standalone Action invocation. The [recorded evidence](docs/techxchange-evidence.md) is point-in-time evidence, not a current health check. The Python Lambda verifies ECS service/task convergence, not HTTP application health.
 
-## 30-Second Fixture Path
+Run its isolated unit tests without AWS access:
 
-If you do not have cloud credentials, run the same review flow against the included Terraform plan JSON fixture:
-
-```bash
-make validate
-make report-app
-open outputs/app-platform-plan-review-report.md
+```sh
+python3 -m unittest discover -s terraform/app-platform/lambda/verify_ecs_health/tests -v
 ```
 
-The fixture uses the same JSON shape as `terraform show -json`, so the review behavior is inspectable without AWS, provider downloads, or HCP Terraform access.
+The existing `terraform/app-platform` root is environment-specific: it includes placeholder network defaults and an import targeting the existing Sterling bucket. AWS credentials alone do not make it a disposable quickstart. Inspect its [configuration guide](terraform/app-platform/README.md), workspace/state ownership, and environment inputs before planning against it. Use the dedicated adoption root for the new bucket rehearsal.
 
-## AI-Assisted Drift Triage Path
+## Capability boundaries
 
-To show the next workflow after plan review, generate a prioritized drift triage report from sample HCP Terraform-style drift events:
+- **Terraform CE and providers:** configuration, discovery where the provider supports it, declarative import, plans, apply, and state.
+- **HCP Terraform:** the remote workspace, shared run/state context, centrally attached policies, permissions, and manual apply review used by the hosted demo.
+- **Terraform Policy:** actual policy configuration and enforcement are separate from the optional Node reviewer's hand-written checks. See the [release-status reconciliation](docs/infrastructure-adoption/release-status.md) for Terraform Policy GA and the separately documented Search-with-Policy preview status.
+- **Terraform MCP Server:** optional Registry and authorized HCP access. The [server configuration example](mcp/terraform-mcp.example.json) is independent of the removed simulated Node tool gateway.
+- **Agent Skills and AI clients:** assistance with inspection, authoring, and interpretation; they do not supply credentials or replace policy and approval controls. IBM Bob integration has not been validated here.
+- **Terraform Enterprise:** not deployed or tested by this rehearsal. Do not infer TFE release support or entitlement from HCP behavior.
 
-```bash
-make drift-report
-open outputs/drift-triage-report.md
-```
+## Repository scope
 
-This does not remediate drift or apply Terraform. It classifies sample drift events by severity, owner, workspace, and recommended handling path so a human can decide whether to ignore, investigate, import, update code, plan remediation, or escalate.
+The summer AI/retrieval/authorization prototype has been removed: Node.js application code, synthetic fixtures, browser simulation, SpiceDB setup, and their dedicated documents and fixture reports. Node.js, npm, an embeddings API key, and SpiceDB are not prerequisites for the active demos.
 
-## CI Checks
+The old `report`, `review`, `drift-report`, `agent`, `tool-check`, `authz-*`, `spicedb-up`, and `terraform-live-*` Make targets are removed. Use the adoption runbook for discovery and plans, and HCP Terraform's actual run and policy results for the hosted demonstration.
 
-GitHub Actions runs the non-cloud validation path on pushes and pull requests:
+See the [repository scope audit](docs/repository-scope-audit.md) for the deletion scope, retained assets, and remaining limitations.
 
-```bash
+## Validation and CI coverage
+
+The GitHub Actions workflow runs `make ci`: Terraform formatting across the active roots, the adoption root validation, six mocked Terraform tests, discovery query schema validation, and thirteen Terraform Policy fixtures. It uses Terraform 1.17.3 and tfpolicy 0.5.0. The separate Python ECS verifier tests remain available through `make test-lambda`, outside the adoption CI path.
+
+```sh
 make ci
+make adoption-validate
 ```
 
-CI validates the demo browser script, Terraform formatting, fixture-based plan review/report generation, local authorization checks, and agent workflow. It does not run live cloud plans and it never runs `terraform apply`.
+`make adoption-validate` runs the same checks locally. Neither command performs live AWS/HCP discovery or runs, imports, or applies infrastructure. The existing remote badge reflects the published workflow; these local changes have not been committed or pushed. No active Make target runs Terraform apply.
 
-## Stacks / HashiBank Path
+## Repository map
 
-The Stacks practitioner path now has two layers. The primary walkthrough should use the HashiBank Stacks repo because it shows a real platform-shaped Stack:
+| Location | Purpose |
+| --- | --- |
+| `terraform/infrastructure-adoption/` | Independent bucket adoption configuration, discovery query, tests, and validation wrapper |
+| `policies/infrastructure-adoption/` | Required-tag policy and test fixtures for the dedicated demo |
+| `docs/infrastructure-adoption/` | Setup, runbook, capability distinctions, validation, and rehearsal status |
+| `terraform/app-platform/` | Existing ECS, Sterling bucket, and Python verification Lambda/Action scenario |
+| `policies/tfpolicy/` | Existing capacity and S3 tag policies for the application-platform demo |
+| `terraform/workspace-to-stacks/` | Provider-light teaching scaffold; actual cloud deployment belongs to the companion workflow |
+| `mcp/terraform-mcp.example.json` | Optional official Terraform MCP Server configuration example |
+| `scripts/vault-setup-demo.sh` | Mutating AWS/Vault bootstrap script; not a validation or quickstart command |
 
-```text
-VPC -> EKS Fargate -> Kubernetes RBAC -> EKS addons -> namespace -> HashiBank app
-```
-
-This repo keeps a provider-light workspace-to-Stacks scaffold so the architecture can still be reviewed without cloud credentials:
-
-```text
-vpc -> eks_cluster -> platform_addons -> app_namespace -> hashibank_app
-```
-
-Do not make `tf-migrate` the first Stacks video. Workspace migration is a future practitioner episode after the Stack mental model is clear.
-
-Start here:
-
-- `docs/stacks-prep-roadmap.md`: what the Stacks deep dive is building toward.
-- `docs/terraform-video-companion-roadmap.md`: practitioner walkthrough plan for the Terraform video series.
-- `docs/building-your-first-terraform-stack-walkthrough.md`: first Stacks practitioner episode.
-- `docs/detecting-and-remediating-drift-walkthrough.md`: Drift Detection practitioner episode.
-- `docs/terraform-practitioner-backlog.md`: working backlog for practitioner education topics.
-- `terraform/workspace-to-stacks/README.md`: local fallback scaffold and migration-shaped scenario.
-- `terraform/workspace-to-stacks/component-graph.md`: component dependency graph.
-- `docs/stacks-live-prerequisites.md`: tools and access needed before recording a live HCP Terraform / HashiBank demo.
-- `docs/workspace-to-stacks-beta-migration.md`: current `tf-migrate` beta migration path.
-- `docs/stacks-video-validation-checklist.md`: product, narrative, and demo readiness checklist.
-- `docs/hashibank-stacks-companion.md`: how the companion repo should relate to this reference architecture.
-- `docs/hcp-terraform-run-control.md`: when to use UI, CI, `tfctl`, and HCP Terraform approvals.
-- `docs/adding-policy-identity-cost-gates-walkthrough.md`: recording runbook for OIDC identity, cost context, tfpolicy, and the human-controlled apply boundary.
-
-## What This Is
-
-This is a local, inspectable reference implementation for AI-assisted Terraform workflows. The local demo keeps every moving part visible, while the production pattern maps to HCP Terraform/TFE runs, plans, policy checks, run tasks, approvals, variables, state, and audit logs.
-
-It demonstrates:
-
-- Terraform plan review over plan JSON.
-- Markdown reports that could be attached to a pull request, run review, run task, or approval workflow.
-- tfpolicy findings for unsafe changes.
-- Authorization checks before context or tool output is exposed, with SpiceDB/AuthZed included as an optional external provider example.
-- MCP-style Terraform and Kubernetes tool access.
-- A deterministic agent workflow that stops at proposal and approval.
-- A provider-light workspace-to-Stacks scaffold for VPC, EKS, and app components.
-
-The goal is not to show off every AI framework. The goal is to make the Terraform operational control points visible.
-
-AI augments the Terraform workflow here; it does not replace the workflow. Plans remain the primary review surface, policy remains the change-evaluation layer, authorization controls who can access context or tools, and human approval remains the production boundary.
-
-## Demo Paths
-
-Detailed commands for the Terraform-native workflow, browser demo, optional external authorization path, MCP gateway, plan reviewer, and agent workflow live in:
-
-`docs/demo-paths.md`
-
-## Why This Exists
-
-Most AI demos stop at chat.
-
-Infrastructure teams need something different. A useful platform assistant needs to answer questions from trusted internal context, summarize authorized operational context, reason about risk, and propose actions without silently bypassing the controls teams already depend on.
-
-This demo explores one core idea:
-
-> Once an AI assistant can retrieve internal context and call operational tools, authorization becomes part of the product architecture.
-
-For the broader positioning, see:
-
-`docs/reference-architecture-positioning.md`
-
-## Implementation Tracks
-
-This repo has three layers:
-
-1. A local browser demo in `demo/index.html`.
-2. Terraform-native CLI workflows for plan review, reports, policy examples, and agent execution.
-3. Production-shaped integration scaffolding for HCP Terraform, Stacks, tfpolicy, `tfctl`, MCP, OIDC, and optional external authorization.
-
-The integration scaffolding includes:
-
-- `data/`: source docs, users, and tool definitions.
-- `src/`: optional embedding and permission-aware retrieval scripts.
-- `spicedb/`: optional SpiceDB/AuthZed relationship-based authorization provider example.
-- `mcp/`: official Terraform MCP Server example config.
-- `terraform/`: Terraform scenarios for plan review, app-platform risk, and workspace-to-Stacks migration.
-- `policies/tfpolicy/`: tfpolicy capacity governance for the drift demo (live in HCP Terraform).
-- `policies/sentinel/`: Sentinel policy examples kept for reference; not attached to the TechXchange workspace.
-- `docs/terraform-mcp-integration.md`: Terraform MCP integration plan.
-- `docs/tfctl-hcp-terraform-bridge.md`: `tfctl` bridge into HCP Terraform/TFE workflows.
-- `docs/oidc-authentication-plan.md`: real authentication plan.
-- `docs/demo-paths.md`: runnable demo commands.
-- `docs/production-milestones.md`: honest roadmap from demo to production-shaped system.
-- `docs/stacks-prep-roadmap.md`: Stacks deep-dive roadmap.
-- `docs/terraform-video-companion-roadmap.md`: Terraform practitioner episode roadmap.
-- `docs/terraform-practitioner-backlog.md`: working content backlog.
-- `docs/stacks-live-prerequisites.md`: live HashiBank / HCP Terraform prerequisites.
-
-## Architecture Overview
-
-For the product scenario, demo personas, architecture diagram, RAG/MCP rationale, security model, and production roadmap, see:
-
-`docs/architecture-overview.md`
-
-## Core Takeaway
-
-AI-assisted infrastructure workflows are not just model problems. They are also authorization, context, tool-use, governance, and operational trust problems. Terraform remains the control point for infrastructure change.
+Preserve existing state, workspace ownership, and unrelated resources when adapting any example. Keep credentials, state, sensitive plans, and internal enablement material out of commits. Publishing and live infrastructure changes require their own review.
