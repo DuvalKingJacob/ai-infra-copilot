@@ -83,7 +83,7 @@ These are TPMM/SME notes to consider when reviewing the scripts. They are not re
 
 - Strong practitioner episode candidate because users will want to see where policy sets, enforcement levels, run tasks, and dynamic credentials actually sit in the run lifecycle.
 - Be careful with claims about unified plan JSON and exact Stack policy input shape; validate against current docs before recording.
-- The practical walkthrough should separate three layers: Sentinel/OPA policy checks, run tasks for external checks, and Vault/OIDC identity.
+- The practical walkthrough should separate three layers: Sentinel/OPA policy checks, run tasks for external checks, and HCP Terraform workload identity.
 - The "speed vs safety" framing is strong; the practitioner episode should show the gate, not just describe it.
 - Likely owner: Jacob, unless Steve/Apoorva assign otherwise.
 - Avoid making this Stacks-specific until the exact policy input shape and current product support are validated.

@@ -61,7 +61,7 @@ Deliverables:
 - HCP Terraform/TFE run lifecycle map
 - Sentinel/OPA policy gate
 - run task / cost gate
-- Vault/OIDC identity boundary
+- Workload identity and dynamic AWS credentials
 - common mistakes
 - recording fallback path
 

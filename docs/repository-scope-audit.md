@@ -1,6 +1,6 @@
 # Repository scope audit
 
-Reviewed December 8, 2026 against the local configuration, Makefile, workflow, prototype sources, and demonstration documents. No cloud operations were performed for this audit.
+Updated December 9, 2026 after retiring the separate credential-service demo from the repository.
 
 ## Decision
 
@@ -15,11 +15,10 @@ The infrastructure-adoption wrapper contains no Node calls. The app-platform inf
 | `terraform/infrastructure-adoption/`, `policies/infrastructure-adoption/`, adoption docs | Primary reusable discovery/import/tag-governance demo. Local tests and hosted setup are evidenced separately from the pending live rehearsal. |
 | `terraform/app-platform/`, `policies/tfpolicy/` | Existing infrastructure and historical TechXchange demonstration. Preserve its state ownership, import target, and environment-specific setup. |
 | Python ECS verifier and 21 unit tests | Implements the actual standalone Action verification; checks service convergence, not HTTP application health. |
-| `docs/techxchange-walkthrough.md`, `docs/techxchange-evidence.md`, `docs/ecs-health-verification.md` | Existing narrative and execution evidence. These include pre-existing uncommitted work, which was preserved. |
+| `docs/techxchange-walkthrough.md`, `docs/techxchange-evidence.md`, `docs/ecs-health-verification.md` | Terraform drift, policy, and ECS verification narratives; historical run evidence is labeled and does not claim current health or credentials. |
 | `mcp/terraform-mcp.example.json` | Optional official server configuration independent of the deleted gateway. Its pinned server image/client compatibility was not revalidated in this audit. |
 | `terraform/workspace-to-stacks/` and Stacks companion guidance | Useful separate learning asset; modules use terraform_data, not real VPC/EKS provisioning. |
 | `terraform/prod-network/` | Standalone Terraform scenario retained for now. It is not needed for Thursday's adoption demo; assess separately before removing configuration whose use/state ownership has not been established. |
-| Vault setup script and setup plans | Preserve existing work and reproducibility context. The script mutates AWS/Vault and is not part of local validation. |
 | Existing ignored live plan artifacts | Left untouched. They may contain sensitive metadata and must not be published. |
 
 ## Removed
@@ -34,6 +33,7 @@ The infrastructure-adoption wrapper contains no Node calls. The app-platform inf
 - Node/npm, embedding API, and SpiceDB prerequisites from the primary workflow.
 - Old Make targets for fixture reports, simulated agent/tool/auth checks, SpiceDB startup, and Terraform-plan-to-Node-report pipelines.
 - Node installation and the unused Sentinel installation from GitHub Actions.
+- Retired credential-service bootstrap script and long-form setup plan; the cluster was removed and this capability is not part of the current demos.
 
 ## Active checks
 
@@ -47,7 +47,7 @@ The workflow installs Terraform 1.17.3 and tfpolicy 0.5.0, verifies the download
 
 ## Documentation and remaining scope
 
-The main README now distinguishes actual hosted setup, pending rehearsal, historical execution evidence, and the Stacks scaffold. It no longer offers the environment-specific app-platform root as a turnkey safe-default quickstart or attributes JavaScript findings to Terraform Policy.
+The main README now distinguishes actual hosted setup, pending rehearsal, historical execution evidence, and the Stacks scaffold. It no longer offers the environment-specific app-platform root as a turnkey safe-default quickstart, attributes JavaScript findings to Terraform Policy, or lists the retired credential-service demo as an active workflow.
 
 The adoption README now reflects successful authenticated HCP project creation and API workspace/policy setup. The policy was delivered through a versioned API upload, not a Git commit/push.
 

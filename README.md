@@ -9,7 +9,7 @@ Reusable demonstrations of infrastructure adoption, policy enforcement, drift re
 | Workflow | Start here | Evidence and scope |
 | --- | --- | --- |
 | Infrastructure adoption | [Adoption guide](docs/infrastructure-adoption/README.md) | Independent disposable S3 bucket, discovery, declarative import, and required-tag policy. Local tests passed; dedicated HCP setup completed; live discovery and plan rehearsal pending. |
-| ECS drift, policy, and Vault-backed verification | [TechXchange walkthrough](docs/techxchange-walkthrough.md) | Existing application-platform scenario. Historical drift remediation and standalone verification are separate recorded sequences; see the evidence and prerequisites. |
+| ECS drift, policy, and verification | [TechXchange walkthrough](docs/techxchange-walkthrough.md) | Existing application-platform scenario. Historical drift remediation and standalone verification are separate recorded sequences; see the evidence and prerequisites. |
 | Stacks learning | [Stacks walkthrough](docs/building-your-first-terraform-stack-walkthrough.md) and [HashiBank companion](docs/hashibank-stacks-companion.md) | This repo's workspace-to-Stacks scaffold uses `terraform_data`; it does not provision VPC/EKS infrastructure. The companion demo is separate. |
 
 ## Infrastructure adoption: current rehearsal
@@ -39,16 +39,15 @@ This wrapper uses a clean temporary configuration and mocked provider tests. It 
 
 ## TechXchange reference
 
-> ### 🏛️ IBM TechXchange 2026 — From Deployed to Governed: Day 2 Operations with Terraform & Vault
+> ### 🏛️ IBM TechXchange 2026 — From Deployed to Governed: Day 2 Operations with Terraform
 >
 > If you are attending or reviewing the **IBM TechXchange 2026** session, explore the complete technical walkthrough:
 >
-> 📖 **[TechXchange Attendee Walkthrough: Day 2 Operations with Terraform & Vault](docs/techxchange-walkthrough.md)**
+> 📖 **[TechXchange Attendee Walkthrough: Day 2 Operations with Terraform](docs/techxchange-walkthrough.md)**
 >
 > This walkthrough covers:
 > - **Incident Drift to Codified Baseline:** Bringing an out-of-band Amazon ECS scale-out (3 → 6 tasks) under Terraform management.
 > - **Policy Enforcement:** Enforcing production capacity boundaries with `tfpolicy`.
-> - **Dynamic Vault Authentication:** Exchanging HCP Terraform Workload Identity tokens for ephemeral AWS STS credentials via HCP Vault Dedicated.
 > - **Post-Remediation Verification:** Invoking standalone Terraform Actions (`action "aws_lambda_invoke"`) to verify ECS service stability.
 > - **Code Map & Evidence:** Direct links to the HCL configuration, verification Lambda handler, unit tests, and validation logs.
 
@@ -89,7 +88,7 @@ make ci
 make adoption-validate
 ```
 
-`make adoption-validate` runs the same checks locally. Neither command performs live AWS/HCP discovery or runs, imports, or applies infrastructure. The existing remote badge reflects the published workflow; these local changes have not been committed or pushed. No active Make target runs Terraform apply.
+`make adoption-validate` runs the same checks locally. Neither command performs live AWS/HCP discovery or runs, imports, or applies infrastructure. GitHub Actions passed on the current `main` revision. No active Make target runs Terraform apply.
 
 ## Repository map
 
@@ -102,6 +101,5 @@ make adoption-validate
 | `policies/tfpolicy/` | Existing capacity and S3 tag policies for the application-platform demo |
 | `terraform/workspace-to-stacks/` | Provider-light teaching scaffold; actual cloud deployment belongs to the companion workflow |
 | `mcp/terraform-mcp.example.json` | Optional official Terraform MCP Server configuration example |
-| `scripts/vault-setup-demo.sh` | Mutating AWS/Vault bootstrap script; not a validation or quickstart command |
 
 Preserve existing state, workspace ownership, and unrelated resources when adapting any example. Keep credentials, state, sensitive plans, and internal enablement material out of commits. Publishing and live infrastructure changes require their own review.

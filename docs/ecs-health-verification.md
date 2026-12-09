@@ -124,72 +124,15 @@ To demonstrate FAIL without touching ECS, run with
 - `hashicorp/archive` `~> 2.7` packages the handler.
 - `.terraform.lock.hcl` is gitignored in this repo, so the constraints above are what keeps runs reproducible.
 
-## Credentials and Vault
+## Credentials
 
-Provider authentication stays outside the configuration. The `provider "aws"`
-block is region-only. The `ai-infra-copilot` workspace now gets its AWS
-credentials from Vault (`TFC_VAULT_BACKED_AWS_AUTH=true`): HCP Terraform logs in
-to Vault with its workload identity, and Vault issues short-lived STS credentials
-for the `hcp-vault-ai-infra-copilot` role. The original `TFC_AWS_*` variables are
-kept, with `TFC_AWS_PROVIDER_AUTH=false`, as the rollback path. No change to
-`verify-ecs-health.tf` was needed. The Lambda's own execution role is separate
-from the provider credentials.
-
-The run role needs the extra permissions in
-`docs/iam/hcp-run-role-verify-ecs-health.draft.json` before this can be applied.
-They were attached by hand (not through Terraform) to
-**`hcp-vault-ai-infra-copilot`**, the role the workspace now uses, as the inline
-policy `verify-ecs-health`. The old role `hcp-terraform-ai-infra-copilot` was not
-changed.
-
-Simulated against `hcp-vault-ai-infra-copilot` with the draft added, every action
-the new resources need is allowed. It still denies Lambda and IAM actions on any
-other function or role, `iam:AttachRolePolicy`, and `iam:PassRole` to any service
-other than Lambda. The role's existing inline policy already permits
-`iam:PassRole` on `payments-api-ecs-task-execution` without a service condition;
-that predates this change.
-
-### Run role assessment (read-only, 2026-10-20)
-
-Inspected `hcp-terraform-ai-infra-copilot` in account `<acct>` with
-`iam get-role`, `list-attached-role-policies`, `get-role-policy` and
-`simulate-principal-policy`. Nothing was modified.
-
-- **Permissions boundary:** none.
-- **Attached:** `ReadOnlyAccess`, `AmazonECS_FullAccess`, `CloudWatchFullAccess`.
-- **Inline:** `app-platform-demo-permissions` (IAM write actions scoped to the
-  task execution role only, EC2 security groups, `/ecs/payments-api` logs, ECS
-  task definitions, the S3 bucket).
-- **Trust:** web identity from `app.terraform.io`, audience
-  `aws.workload.identity`, subject limited to
-  `organization:Vearadyn:project:ai-infra-copilot:workspace:ai-infra-copilot:run_phase:*`.
-
-Simulated result for the new resources, before and after the draft:
-
-| Area | Already allowed | Missing (denied today) |
-| --- | --- | --- |
-| Lambda | Get/List reads | `CreateFunction`, `DeleteFunction`, `UpdateFunctionCode`, `UpdateFunctionConfiguration`, `TagResource`, `UntagResource`, `InvokeFunction` |
-| IAM role | Get/List reads | `CreateRole`, `DeleteRole`, `UpdateAssumeRolePolicy`, `TagRole`, `UntagRole`, `PutRolePolicy`, `DeleteRolePolicy`, `PassRole` to Lambda |
-| Log group | All needed actions, from `CloudWatchFullAccess` (`logs:*`) | None |
-
-The draft adds only the missing actions, on the exact `payments-production`
-function and role ARNs. With the draft added, the simulation allows every needed
-action. It still denies `iam:PassRole` to other services, role changes on any
-other role, Lambda actions on any other function, and `iam:AttachRolePolicy`.
-
-Limits of this check:
-
-- The simulation evaluates the role's identity policies and boundary only. It
-  does not model SCPs, resource policies, or session policies. Run
-  `aws organizations` or check for SCPs separately if the account is in an
-  organization.
-- It confirms permissions, not the exact API calls the provider makes. A first
-  apply could still reveal a read call that is not covered.
-- `CloudWatchFullAccess` already grants `logs:*` on all resources, so the log
-  group needs no new permission, although that is broader than ideal. It is
-  existing and unchanged.
-- The Lambda execution role grants no `logs:CreateLogGroup` because the log
-  group is Terraform-managed.
+The AWS provider block is region-only; credentials are configured on the HCP
+Terraform workspace. The workspace must supply an AWS role authorized to invoke
+the verification Lambda. The Lambda has a separate execution role with
+read-only `ecs:DescribeServices` access to the target service. The previous
+workspace credential integration was retired, and current authentication
+settings have not been revalidated. Configure and verify workspace credentials
+before attempting another live run.
 
 ## Lambda role permissions
 
